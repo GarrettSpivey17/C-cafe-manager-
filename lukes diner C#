@@ -1,0 +1,207 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+
+class Program
+{
+    static string cafeName = "Lukes Diner";
+    static double taxRate = 0.095;
+
+    static List<string> itemNames = new List<string>();
+    static List<double> itemPrices = new List<double>();
+    static List<int> itemQuantities = new List<int>();
+
+    static string filePath = "cart.txt";
+
+    static void Main()
+    {
+        Console.OutputEncoding = System.Text.Encoding.UTF8;
+
+        Console.WriteLine($"Welcome to {cafeName}!");
+        Console.WriteLine($"Today's tax rate: {taxRate * 100:0}%");
+        Console.WriteLine(new string('-', 40));
+
+        LoadCartFromFile();
+
+        while (true)
+        {
+            Console.WriteLine("Menu Options:");
+            Console.WriteLine("1. Add item");
+            Console.WriteLine("2. View cart");
+            Console.WriteLine("3. Remove item");
+            Console.WriteLine("4. Checkout");
+            Console.WriteLine("5. Save and Quit");
+            Console.Write("Enter your choice (1-5): ");
+
+            string choice = Console.ReadLine()?.Trim();
+
+            switch (choice)
+            {
+                case "1":
+                    AddItem();
+                    break;
+                case "2":
+                    ViewCart();
+                    break;
+                case "3":
+                    RemoveItem();
+                    break;
+                case "4":
+                    Checkout();
+                    break;
+                case "5":
+                    SaveCartToFile();
+                    Console.WriteLine("Thank you for visiting Luke’s! Goodbye!");
+                    return;
+                default:
+                    Console.WriteLine("Invalid option. Please choose 1-5.");
+                    break;
+            }
+        }
+    }
+
+    static void AddItem()
+    {
+        Console.Write("Enter item name: ");
+        string name = Console.ReadLine()?.Trim() ?? "";
+
+        Console.Write("Enter item price: $");
+        if (!double.TryParse(Console.ReadLine(), NumberStyles.Any, CultureInfo.InvariantCulture, out double price))
+        {
+            Console.WriteLine("Invalid price input.");
+            return;
+        }
+
+        Console.Write("Enter quantity: ");
+        if (!int.TryParse(Console.ReadLine(), out int quantity))
+        {
+            Console.WriteLine("Invalid quantity input.");
+            return;
+        }
+
+        if (price > 0 && quantity > 0)
+        {
+            itemNames.Add(name);
+            itemPrices.Add(price);
+            itemQuantities.Add(quantity);
+            Console.WriteLine($"Added {quantity} x {name} at ${price:F2} each.");
+        }
+        else
+        {
+            Console.WriteLine("Price and quantity must be positive numbers!");
+        }
+    }
+
+    static void ViewCart()
+    {
+        if (itemNames.Count == 0)
+        {
+            Console.WriteLine("Your cart is empty.");
+            return;
+        }
+
+        Console.WriteLine("\n--- Your Cart ---");
+        for (int i = 0; i < itemNames.Count; i++)
+        {
+            Console.WriteLine($"{i + 1}. {itemNames[i]} - ${itemPrices[i]:F2} x {itemQuantities[i]}");
+        }
+        Console.WriteLine("-----------------\n");
+    }
+
+    static void RemoveItem()
+    {
+        ViewCart();
+        if (itemNames.Count == 0) return;
+
+        Console.Write("Enter the number of the item to remove: ");
+        if (int.TryParse(Console.ReadLine(), out int removeIndex))
+        {
+            removeIndex--;
+            if (removeIndex >= 0 && removeIndex < itemNames.Count)
+            {
+                Console.WriteLine($"Removed {itemNames[removeIndex]} from your cart.");
+                itemNames.RemoveAt(removeIndex);
+                itemPrices.RemoveAt(removeIndex);
+                itemQuantities.RemoveAt(removeIndex);
+            }
+            else
+            {
+                Console.WriteLine("Invalid item number.");
+            }
+        }
+        else
+        {
+            Console.WriteLine("Please enter a valid number.");
+        }
+    }
+
+    static void Checkout()
+    {
+        if (itemNames.Count == 0)
+        {
+            Console.WriteLine("Your cart is empty. Nothing to checkout.");
+            return;
+        }
+
+        double subtotal = 0;
+        for (int i = 0; i < itemNames.Count; i++)
+            subtotal += itemPrices[i] * itemQuantities[i];
+
+        double discount = 0.0;
+
+        Console.Write("Enter discount code (or press Enter to skip): ");
+        string code = Console.ReadLine()?.Trim().ToUpperInvariant() ?? "";
+
+        if (code == "STUDENT10")
+        {
+            discount = subtotal * 0.10;
+            Console.WriteLine("Discount code applied: 10% off!");
+        }
+
+        double subtotalAfterDiscount = subtotal - discount;
+        double taxAmount = subtotalAfterDiscount * taxRate;
+        double total = subtotalAfterDiscount + taxAmount;
+
+        Console.WriteLine("\n--- Checkout Summary ---");
+        Console.WriteLine($"Subtotal: ${subtotal:F2}");
+        Console.WriteLine($"Discount: -${discount:F2}");
+        Console.WriteLine($"Tax: +${taxAmount:F2}");
+        Console.WriteLine($"Final Total: ${total:F2}");
+        Console.WriteLine("-------------------------\n");
+    }
+
+    // --- FILE I/O SUPPORT ---
+
+    static void SaveCartToFile()
+    {
+        using (StreamWriter writer = new StreamWriter(filePath))
+        {
+            for (int i = 0; i < itemNames.Count; i++)
+            {
+                writer.WriteLine($"{itemNames[i]},{itemPrices[i]},{itemQuantities[i]}");
+            }
+        }
+        Console.WriteLine($"Cart saved to {filePath}");
+    }
+
+    static void LoadCartFromFile()
+    {
+        if (!File.Exists(filePath)) return;
+
+        string[] lines = File.ReadAllLines(filePath);
+        foreach (var line in lines)
+        {
+            string[] parts = line.Split(',');
+            if (parts.Length == 3 &&
+                double.TryParse(parts[1], out double price) &&
+                int.TryParse(parts[2], out int qty))
+            {
+                itemNames.Add(parts[0]);
+                itemPrices.Add(price);
+                itemQuantities.Add(qty);
+            }
+        }
+        Console.WriteLine("Previous cart loaded from file.\n");
+    }
+}
